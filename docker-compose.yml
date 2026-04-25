@@ -1,0 +1,51 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: aisearch-postgres
+    environment:
+      POSTGRES_DB: aisearch
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5434:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    container_name: aisearch-redis
+    ports:
+      - "6381:6379"
+
+  backend:
+    build:
+      context: ./backend
+    container_name: aisearch-backend
+    env_file:
+      - ./.env
+    environment:
+      DATABASE_URL: postgresql+psycopg2://postgres:postgres@postgres:5432/aisearch
+      REDIS_URL: redis://redis:6379/0
+      VECTOR_STORE_DIR: /app/vector_store
+    volumes:
+      - ./vector_store:/app/vector_store
+      - ./data:/app/data
+    ports:
+      - "8001:8000"
+    depends_on:
+      - postgres
+      - redis
+
+  frontend:
+    build:
+      context: ./frontend
+    container_name: aisearch-frontend
+    environment:
+      NEXT_PUBLIC_API_BASE_URL: http://backend:8000
+    ports:
+      - "3001:3000"
+    depends_on:
+      - backend
+
+volumes:
+  pgdata:
